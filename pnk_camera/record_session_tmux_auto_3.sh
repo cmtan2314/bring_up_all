@@ -121,6 +121,23 @@ for setup in "$ROS_SETUP" "$CAMERA_WS_SETUP"; do
   fi
 done
 
+# ROS cho các lệnh ros2 của chính script (color_off), cùng domain với 3 cam
+set +u  # setup.bash của ROS đọc biến chưa set
+# shellcheck disable=SC1090
+source "$ROS_SETUP"
+set -u
+export ROS_DOMAIN_ID
+
+# Bật ros2 daemon TRƯỚC khi launch cam: nó nghe discovery suốt lúc 3 cam lên, nên "ros2 param set"
+# ở color_off hỏi daemon là thấy node ngay. Không có daemon thì lần gọi ros2 đầu tiên dùng node tạm,
+# chỉ chờ discovery rất ngắn -> "Node not found" cho cam đầu tiên. Daemon nằm trong cgroup của
+# pnk_camera.service nên mỗi lần stop service nó chết theo -> phải bật lại mỗi lần start.
+if ros2 daemon start; then
+  echo "ros2 daemon up (domain ${ROS_DOMAIN_ID})."
+else
+  echo "Warning: ros2 daemon did not start, color_off may not find the first camera."
+fi
+
 tmux new-session -d -s "$SESSION" -n cameras
 tmux split-window -h -t "$SESSION:0"
 tmux split-window -v -t "$SESSION:0.0"
@@ -162,13 +179,7 @@ start_camera "${PANES[2]}" "cam_right" "260322277300" "depth_module.color_profil
 
 # Tắt màu cả 3 cam, mỗi cam hỏi 1 lần: cam nào chưa lên / không trả lời thì chỉ log rồi đi tiếp.
 color_off() {
-  # Source trước như các pane, cùng domain với 3 cam
-  set +u  # setup.bash của ROS đọc biến chưa set
-  # shellcheck disable=SC1090
-  source "$ROS_SETUP"
-  set -u
-  export ROS_DOMAIN_ID
-
+  # ROS đã source + ros2 daemon đã bật ở trên, trước khi launch cam
   local node
   for node in "${COLOR_NODES[@]}"; do
     if timeout "$PARAM_TIMEOUT_S" ros2 param set "$node" "$COLOR_PARAM" false; then
