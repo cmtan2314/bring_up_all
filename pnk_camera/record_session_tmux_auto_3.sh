@@ -31,6 +31,18 @@ STOP_TIMEOUT_S=15
 START_TIMEOUT_S=30
 READY_MARKER="RealSense Node Is Up!"
 CAPTURE_LINES=500
+# Mỗi pane source cái này trước khi ros2 launch, không trông vào ~/.bashrc hay môi trường của tmux server.
+# pnk_camera.service đưa vào qua pnk_camera.env; chạy tay thì lấy mặc định dưới đây.
+ROS_SETUP="${ROS_SETUP:-/opt/ros/jazzy/setup.bash}"
+CAMERA_WS_SETUP="${CAMERA_WS_SETUP:-$HOME/ros2_ws/install/setup.bash}"
+ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-7}"
+# Bật xong 3 cam thì tắt stream màu qua ros2 (node vẫn sống, không bắn topic), giống
+# denso_control_app khi rời Running. Vào Running nó tự bật lại; bật tay ở state nào cũng được:
+#   ros2 service call /denso/camera_color std_srvs/srv/SetBool "{data: true}"
+# Tên node = <camera_namespace>/<camera_name>, cùng danh sách camera_color.nodes trong config.yaml của app.
+COLOR_PARAM="enable_color"
+COLOR_NODES=("/cam_head/cam_head" "/cam_left/cam_left" "/cam_right/cam_right")
+PARAM_TIMEOUT_S=15
 
 if ! command -v tmux >/dev/null 2>&1; then
   echo "Missing dependency: tmux"
@@ -101,6 +113,14 @@ if tmux has-session -t "$SESSION" 2>/dev/null; then
   exit 0
 fi
 
+# Chỉ start mới cần ROS (stop không source gì, thiếu workspace vẫn tắt được cam)
+for setup in "$ROS_SETUP" "$CAMERA_WS_SETUP"; do
+  if [[ ! -f "$setup" ]]; then
+    echo "Missing $setup: cannot source ROS for the cameras."
+    exit 1
+  fi
+done
+
 tmux new-session -d -s "$SESSION" -n cameras
 tmux split-window -h -t "$SESSION:0"
 tmux split-window -v -t "$SESSION:0.0"
@@ -114,9 +134,9 @@ start_camera() {
   local serial="$3"
   local extra_args="${4:-}"
 
-  # In the foreground: Ctrl-C in the pane stops the camera.
+  # In the foreground: Ctrl-C in the pane stops the camera. Source first, in the pane itself.
   local launch_cmd
-  launch_cmd="ros2 launch realsense2_camera rs_launch.py camera_name:=${camera_name} camera_namespace:=${camera_name} serial_no:=_${serial} enable_color:=true enable_depth:=false enable_infra1:=false enable_infra2:=false ${extra_args}"
+  launch_cmd="source ${ROS_SETUP} && source ${CAMERA_WS_SETUP} && export ROS_DOMAIN_ID=${ROS_DOMAIN_ID} && ros2 launch realsense2_camera rs_launch.py camera_name:=${camera_name} camera_namespace:=${camera_name} serial_no:=_${serial} enable_color:=true enable_depth:=false enable_infra1:=false enable_infra2:=false ${extra_args}"
   tmux send-keys -t "$pane" "$launch_cmd" C-m
 
   # One camera at a time: wait for this one to be up before the next one starts.
@@ -138,6 +158,26 @@ start_camera() {
 start_camera "${PANES[0]}" "cam_head" "243122072346" "rgb_camera.color_profile:=${PROFILE} initial_reset:=true"
 start_camera "${PANES[1]}" "cam_left" "260322270361" "depth_module.color_profile:=${PROFILE}"
 start_camera "${PANES[2]}" "cam_right" "260322277300" "depth_module.color_profile:=${PROFILE}"
+
+# Tắt màu cả 3 cam, mỗi cam hỏi 1 lần: cam nào chưa lên / không trả lời thì chỉ log rồi đi tiếp.
+color_off() {
+  # Source trước như các pane, cùng domain với 3 cam
+  set +u  # setup.bash của ROS đọc biến chưa set
+  # shellcheck disable=SC1090
+  source "$ROS_SETUP"
+  set -u
+  export ROS_DOMAIN_ID
+
+  local node
+  for node in "${COLOR_NODES[@]}"; do
+    if timeout "$PARAM_TIMEOUT_S" ros2 param set "$node" "$COLOR_PARAM" false; then
+      echo "${node}: ${COLOR_PARAM} = false"
+    else
+      echo "${node}: ${COLOR_PARAM} not set (node not up or no answer in ${PARAM_TIMEOUT_S}s)"
+    fi
+  done
+}
+color_off
 
 tmux select-pane -t "${PANES[0]}"
 # Chỉ attach khi chạy tay trong terminal; dưới systemd (pnk_camera.service) không có tty -> bỏ qua

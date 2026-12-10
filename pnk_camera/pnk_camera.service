@@ -11,15 +11,19 @@ Type=oneshot
 RemainAfterExit=yes
 User=JetsonAGX
 WorkingDirectory=/home/JetsonAGX
-# Shell trong tmux là bash interactive -> tự đọc ~/.bashrc (ROS jazzy + ~/ros2_ws realsense, ROS_DOMAIN_ID=7)
 Environment=HOME=/home/JetsonAGX
+# Source / domain / đường dẫn script nằm hết trong pnk_camera.env
+EnvironmentFile=/home/JetsonAGX/work/systemD/pnk_camera/pnk_camera.env
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=pnk_camera
-# 3 cam x tối đa 30s chờ "RealSense Node Is Up!" -> 90s, để dư
-ExecStart=/home/JetsonAGX/work/systemD/pnk_camera/record_session_tmux_auto_3.sh start
-ExecStop=/home/JetsonAGX/work/systemD/pnk_camera/record_session_tmux_auto_3.sh stop
-TimeoutStartSec=120
+# Source ROS + ~/ros2_ws (realsense2_camera) rồi mới chạy script: tmux server nó mở thừa hưởng môi
+# trường này -> 3 pane có ros2 + realsense; lệnh "ros2 param set enable_color false" của script cũng vậy.
+# 3 cam x tối đa 30s chờ "RealSense Node Is Up!" + 3 x 15s ros2 param set -> 135s, để dư
+ExecStart=/bin/bash -c 'source "$${ROS_SETUP}" && source "$${CAMERA_WS_SETUP}" && exec "$${CAMERA_SCRIPT}" start'
+# stop chỉ Ctrl-C các pane + đóng tmux, không cần ROS
+ExecStop=/bin/bash -c 'exec "$${CAMERA_SCRIPT}" stop'
+TimeoutStartSec=180
 # stop của script đợi tối đa 15s; quá thì systemd giết nốt cả cgroup (tmux + 3 driver)
 TimeoutStopSec=30
 
