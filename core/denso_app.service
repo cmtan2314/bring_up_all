@@ -1,0 +1,26 @@
+[Unit]
+Description=Denso app (after PNK bringup)
+# Cần robot đã bringup; bringup bị stop / restart thì app dừng / chạy lại theo
+Requires=pnk_bringup.service
+After=pnk_bringup.service
+PartOf=pnk_core.target
+
+[Service]
+Type=simple
+User=JetsonAGX
+# Đứng ở ws như khi chạy tay (mặc định systemd đứng ở "/", đường dẫn tương đối sẽ hỏng)
+WorkingDirectory=/home/JetsonAGX/pnk2/ws
+# Cùng file config với pnk_bringup -> cùng source, cùng domain
+EnvironmentFile=/home/JetsonAGX/work/systemD/core/openarm.env
+# Log: stdout + stderr vào journal, không giới hạn tốc độ
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=denso_app
+LogRateLimitIntervalSec=0
+# pnk_bringup là Type=simple nên After= chỉ đợi nó vừa fork -> chờ thêm 10s cho controller lên
+ExecStartPre=/bin/sleep 10
+ExecStart=/bin/bash -c 'source "$${ROS_SETUP}" && source "$${WS_SETUP}" && exec $${DENSO_CMD}'
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=3

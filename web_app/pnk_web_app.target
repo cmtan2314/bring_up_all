@@ -1,0 +1,7 @@
+[Unit]
+Description=PNK web app (robot_control web on :8081)
+# Start target -> kéo theo web_app.service; stop/restart target thì web dừng/chạy lại theo (PartOf)
+Wants=web_app.service
+
+[Install]
+WantedBy=multi-user.target

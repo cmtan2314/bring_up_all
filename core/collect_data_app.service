@@ -1,0 +1,28 @@
+[Unit]
+Description=collect_data_app (data recording, after PNK bringup)
+# Cần robot đã bringup; bringup bị stop / restart thì app dừng / chạy lại theo
+Requires=pnk_bringup.service
+After=pnk_bringup.service
+# MQTT broker cho GUI tkinter; broker chưa lên thì app tự kết nối lại sau
+Wants=mosquitto.service
+After=mosquitto.service
+PartOf=pnk_core.target
+
+[Service]
+Type=simple
+User=JetsonAGX
+WorkingDirectory=/home/JetsonAGX/pnk2/ws
+EnvironmentFile=/home/JetsonAGX/work/systemD/core/openarm.env
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=collect_data_app
+LogRateLimitIntervalSec=0
+# Lên ở Idle (server tắt); denso_app gọi /collect_data_app/start|stop quanh DoingTeleop.
+# Lock: systemd không có XDG_RUNTIME_DIR -> lock ở /tmp/state_machine.lock, KHÁC với bản
+# chạy tay trong phiên đăng nhập (/run/user/2002) -> đừng chạy tay main.py / collect_data_app
+# khi service đang chạy (trùng MQTT client id "state-machine", broker sẽ đá qua đá lại).
+ExecStart=/bin/bash -c 'source "$${ROS_SETUP}" && source "$${WS_SETUP}" && exec $${COLLECT_CMD}'
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=3

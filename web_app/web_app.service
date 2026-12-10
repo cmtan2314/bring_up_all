@@ -1,0 +1,26 @@
+[Unit]
+Description=robot_control web (sequences, settings, servers) on :8081
+# Không Requires gì: web tự lên được, chỉ nút Robot/Run cần denso_app (/denso/*) đang chạy
+After=network-online.target denso_app.service
+Wants=network-online.target
+PartOf=pnk_web_app.target
+
+[Service]
+Type=simple
+User=JetsonAGX
+WorkingDirectory=/home/JetsonAGX/data/web_robot_controll/robot_control
+EnvironmentFile=/home/JetsonAGX/work/systemD/web_app/web_app.env
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=web_app
+LogRateLimitIntervalSec=0
+# Source theo thứ tự overlay trong web_app.env (ws cuối cùng)
+ExecStart=/bin/bash -c 'source "$${ROS_SETUP}" && source "$${CYCLO_SETUP}" && source "$${ENDTASK_SETUP}" && source "$${TRADITIONAL_SETUP}" && source "$${WS_SETUP}" && cd "$${ROBOT_CONTROL_DIR}" && exec $${WEB_CMD}'
+KillSignal=SIGINT
+TimeoutStopSec=30
+# Mã thoát 75 = web xin restart (Settings > System) -> cũng là "failure" nên systemd chạy lại
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=PNK core stack (CAN + bringup + denso app + teleop + collect data)
+# Start target -> kéo theo cả 5 service (thứ tự CAN -> bringup -> app nằm trong service)
+Wants=openarm-can.service pnk_bringup.service denso_app.service teleop_app.service collect_data_app.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=PNK cameras (3 RealSense in tmux 'jetson_3_cameras')
+# Start target -> kéo theo pnk_camera.service; stop/restart target thì 3 cam tắt/bật lại theo (PartOf)
+Wants=pnk_camera.service
+
+[Install]
+WantedBy=multi-user.target

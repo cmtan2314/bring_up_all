@@ -1,0 +1,25 @@
+[Unit]
+Description=OpenArm CAN setup (can_configure, then can1 @ 250k)
+# Chờ adapter CAN lên (tối đa ~90s), rồi mới cấu hình
+Wants=sys-subsystem-net-devices-can1.device
+After=sys-subsystem-net-devices-can1.device
+# Jetson: openarm-peakcan.service đặt can0..can3 = FD 1M/5M lúc boot -> chạy SAU nó,
+# không thì peakcan chạy sau sẽ đè can1 về FD
+After=openarm-peakcan.service
+# stop/restart pnk_core.target thì service này dừng/chạy lại theo
+PartOf=pnk_core.target
+
+[Service]
+# oneshot: chạy 4 lệnh lần lượt rồi thoát (simple không cho nhiều ExecStart -> bad-setting)
+Type=oneshot
+RemainAfterExit=yes
+# Dấu "-" = lỗi thì bỏ qua, chạy tiếp lệnh sau
+# Jetson: openarm-can-cli nằm ở /usr/bin (laptop là /usr/local/bin)
+ExecStart=-/usr/bin/openarm-can-cli can_configure
+ExecStart=-/usr/sbin/ip link set can1 down
+ExecStart=/usr/sbin/ip link set can1 up type can bitrate 250000
+ExecStart=/usr/sbin/ip link set can1 txqueuelen 10000
+
+[Install]
+# Cắm adapter lúc máy đang chạy cũng tự chạy lại
+WantedBy=sys-subsystem-net-devices-can1.device

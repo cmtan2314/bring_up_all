@@ -1,0 +1,30 @@
+[Unit]
+Description=PNK bringup (ROS 2, after CAN setup)
+# Đợi CAN setup chạy XONG rồi mới start, nhưng CAN fail thì vẫn chạy (Wants, không phải Requires)
+Wants=openarm-can.service network-online.target
+After=openarm-can.service network-online.target
+PartOf=pnk_core.target
+
+[Service]
+Type=simple
+User=JetsonAGX
+# SDK bàn tay BrainCo ghi log vào "logs/" TƯƠNG ĐỐI theo thư mục đang đứng. Mặc định systemd đứng ở "/"
+# -> không tạo được /logs -> SDK panic -> ros2_control_node chết (exit -6). Đứng ở ws như khi chạy tay.
+WorkingDirectory=/home/JetsonAGX/pnk2/ws
+# Source / domain / lệnh chạy nằm hết trong openarm.env
+EnvironmentFile=/home/JetsonAGX/work/systemD/core/openarm.env
+# Log: stdout + stderr vào journal, không giới hạn tốc độ (mặc định journald
+# nuốt bớt khi spam, vd overrun 750 Hz -> "Suppressed N messages")
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pnk_bringup
+LogRateLimitIntervalSec=0
+# $$ = để bash expand (systemd bỏ qua); exec để ros2 thay chỗ bash -> stop gửi SIGINT thẳng tới ros2
+ExecStart=/bin/bash -c 'source "$${ROS_SETUP}" && source "$${WS_SETUP}" && exec $${BRINGUP_CMD}'
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=3
+# Cho ros2_control chạy realtime (SCHED_FIFO) -> hết warning "Could not enable FIFO RT scheduling"
+LimitRTPRIO=99
+LimitMEMLOCK=infinity

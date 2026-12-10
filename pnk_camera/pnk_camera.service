@@ -1,0 +1,27 @@
+[Unit]
+Description=PNK cameras: 3 RealSense (cam_head D435i, cam_left/cam_right D405) in tmux 'jetson_3_cameras'
+After=network-online.target
+Wants=network-online.target
+PartOf=pnk_camera.target
+
+[Service]
+# Script bật 3 cam lần lượt trong tmux rồi thoát -> oneshot + RemainAfterExit: service vẫn "active"
+# trong lúc cam chạy; stop service = chạy "stop" của script, Ctrl-C cả 3 cam rồi đóng session.
+Type=oneshot
+RemainAfterExit=yes
+User=JetsonAGX
+WorkingDirectory=/home/JetsonAGX
+# Shell trong tmux là bash interactive -> tự đọc ~/.bashrc (ROS jazzy + ~/ros2_ws realsense, ROS_DOMAIN_ID=7)
+Environment=HOME=/home/JetsonAGX
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pnk_camera
+# 3 cam x tối đa 30s chờ "RealSense Node Is Up!" -> 90s, để dư
+ExecStart=/home/JetsonAGX/work/systemD/pnk_camera/record_session_tmux_auto_3.sh start
+ExecStop=/home/JetsonAGX/work/systemD/pnk_camera/record_session_tmux_auto_3.sh stop
+TimeoutStartSec=120
+# stop của script đợi tối đa 15s; quá thì systemd giết nốt cả cgroup (tmux + 3 driver)
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

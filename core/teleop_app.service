@@ -1,0 +1,23 @@
+[Unit]
+Description=VR teleop node openarm_teleop (after PNK bringup)
+# Cần robot đã bringup; bringup bị stop / restart thì teleop dừng / chạy lại theo
+Requires=pnk_bringup.service
+After=pnk_bringup.service
+PartOf=pnk_core.target
+
+[Service]
+Type=simple
+User=JetsonAGX
+WorkingDirectory=/home/JetsonAGX/pnk2/ws
+EnvironmentFile=/home/JetsonAGX/work/systemD/core/openarm.env
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=teleop_app
+LogRateLimitIntervalSec=0
+# Node lên ở IDLE (chưa mở UDP 5006); denso_app gọi /openarm_teleop/init|start khi bấm Start.
+# Không cần sleep: node tự đợi /joint_states rồi mới giải IK.
+ExecStart=/bin/bash -c 'source "$${ROS_SETUP}" && source "$${WS_SETUP}" && exec $${TELEOP_CMD}'
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=3
