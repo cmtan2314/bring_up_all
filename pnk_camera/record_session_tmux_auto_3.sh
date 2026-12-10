@@ -136,7 +136,7 @@ start_camera() {
 
   # In the foreground: Ctrl-C in the pane stops the camera. Source first, in the pane itself.
   local launch_cmd
-  launch_cmd="source ${ROS_SETUP} && source ${CAMERA_WS_SETUP} && export ROS_DOMAIN_ID=${ROS_DOMAIN_ID} && ros2 launch realsense2_camera rs_launch.py camera_name:=${camera_name} camera_namespace:=${camera_name} serial_no:=_${serial} enable_color:=true enable_depth:=false enable_infra1:=false enable_infra2:=false ${extra_args}"
+  launch_cmd="source ${ROS_SETUP} && source ${CAMERA_WS_SETUP} && export ROS_DOMAIN_ID=${ROS_DOMAIN_ID} && ros2 launch realsense2_camera rs_launch.py camera_name:=${camera_name} camera_namespace:=${camera_name} serial_no:=_${serial} enable_color:=true enable_infra1:=false enable_infra2:=false ${extra_args}"
   tmux send-keys -t "$pane" "$launch_cmd" C-m
 
   # One camera at a time: wait for this one to be up before the next one starts.
@@ -155,9 +155,10 @@ start_camera() {
   echo " not up after ${START_TIMEOUT_S}s: going on to the next camera, check the pane."
 }
 
-start_camera "${PANES[0]}" "cam_head" "243122072346" "rgb_camera.color_profile:=${PROFILE} initial_reset:=true"
-start_camera "${PANES[1]}" "cam_left" "260322270361" "depth_module.color_profile:=${PROFILE}"
-start_camera "${PANES[2]}" "cam_right" "260322277300" "depth_module.color_profile:=${PROFILE}"
+# cam_head có thêm depth 848x480x30, align sang khung màu (/cam_head/cam_head/aligned_depth_to_color/...)
+start_camera "${PANES[0]}" "cam_head" "243122072346" "rgb_camera.color_profile:=${PROFILE} initial_reset:=true enable_depth:=true depth_module.depth_profile:=848x480x30 align_depth.enable:=true"
+start_camera "${PANES[1]}" "cam_left" "260322270361" "depth_module.color_profile:=${PROFILE} enable_depth:=false"
+start_camera "${PANES[2]}" "cam_right" "260322277300" "depth_module.color_profile:=${PROFILE} enable_depth:=false"
 
 # Tắt màu cả 3 cam, mỗi cam hỏi 1 lần: cam nào chưa lên / không trả lời thì chỉ log rồi đi tiếp.
 color_off() {
